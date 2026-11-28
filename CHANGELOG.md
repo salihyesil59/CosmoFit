@@ -50,6 +50,13 @@ The conclusions now say which statements wait on those runs, describe
 Delta AIC = +5 by the scale the notebook itself quotes, and note that
 sum m_nu is fixed.
 
+Sections 8.1 and 8.3 have now run. The original release gives
+w0 = -0.755 +- 0.057, wa = -0.84 +- 0.23 and Delta chi2 = 19.8 (4.1 sigma),
+within 0.1 sigma of the DESI DR2 paper's DESY5 result, against 3.1 sigma
+on Dovekie: the gap is the recalibration, not the pipeline. With CAMB in
+place of the emulator, no best fit's chi2 moves by more than 0.006. The
+nested-sampling evidence (8.2) has not been run yet.
+
 ### Linear f(R,T) through CAMB, as LCDM with scaled densities
 
 `frt_linear` was refused by the `camb` and `fastcmb` theories: it has
