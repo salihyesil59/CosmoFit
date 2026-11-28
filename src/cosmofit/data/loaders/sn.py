@@ -4,6 +4,7 @@ Type Ia supernovae: Pantheon+, DES-SN5YR and Union3.
 
 from __future__ import annotations
 
+import csv
 from pathlib import Path
 
 import numpy as np
@@ -52,6 +53,32 @@ DES_SN5YR_FILES = {
             "(DES-Dovekie recalibration, 1820 SNe; supersedes "
             "Vincenzi et al. 2024 / DES Collaboration 2024, "
             "arXiv:2401.02929)"
+        ),
+
+    },
+
+    # The original release, as the DESI DR2 paper used it ("DESY5").
+    # From des-science/DES-SN5YR at tag 1.3 (commit e3493cb):
+    # 4_DISTANCES_COVMAT/DES-SN5YR_HD.csv unchanged, and STAT+SYS.txt.gz
+    # repacked as the upper triangle in float32. That matrix holds the
+    # systematics only; the statistical part is MUERR_FINAL on the
+    # diagonal, added by the loader as the release's likelihood does.
+    "des-sn5yr-2024": {
+
+        "parent": "sn",
+
+        "folder": "des-sn5yr-2024",
+
+        "format": "csv+sys",
+
+        "data": "DES-SN5YR_HD.csv",
+
+        "covariance": "DES-SN5YR_SYS.npz",
+
+        "reference": (
+            "DES Collaboration (2024), ApJL 973, L14, arXiv:2401.02929; "
+            "Vincenzi et al. (2024), arXiv:2401.02945 "
+            "(original release, 1829 SNe; superseded by DES-Dovekie)"
         ),
 
     },
@@ -490,6 +517,10 @@ def load_des_sn5yr(
 
     )
 
+    if entry.get("format") == "csv+sys":
+
+        return _load_des_sn5yr_2024(dataset_path, entry)
+
     table = _load_snana_fitres(
 
         dataset_path / entry["data"],
@@ -539,6 +570,75 @@ def load_des_sn5yr(
         mu_err=mu_err,
 
         covariance=covariance,
+
+        reference=entry["reference"],
+
+    )
+
+
+def _load_des_sn5yr_2024(
+    dataset_path: Path,
+    entry: dict,
+) -> DESSN5YRDataset:
+    """
+    The original DES-SN5YR release (2024): a plain CSV Hubble
+    diagram, and a systematics-only covariance to which the
+    statistical errors ``MUERR_FINAL`` are added on the diagonal --
+    ``C = C_sys + diag(MUERR_FINAL^2)``, as in the release's own
+    likelihood (5_COSMOLOGY) and Cobaya's ``sn.desy5``.
+    """
+
+    path = dataset_path / entry["data"]
+
+    _check_file_exists(path)
+
+    with open(path, "r", encoding="utf-8", newline="") as f:
+
+        rows = list(csv.DictReader(f))
+
+    table = {name: np.array([row[name] for row in rows]) for name in ("zHD", "zHEL", "MU", "MUERR_FINAL")}
+
+    path = dataset_path / entry["covariance"]
+
+    _check_file_exists(path)
+
+    archive = np.load(path)
+
+    n = int(archive["nsn"][0])
+
+    if n != len(rows):
+
+        raise ValueError(
+
+            f"'{path.name}': covariance is {n}x{n}, "
+
+            f"but the Hubble diagram has {len(rows)} rows.",
+
+        )
+
+    cov = np.zeros((n, n), dtype=float)
+
+    cov[np.triu_indices(n)] = archive["cov"]
+
+    lower = np.tril_indices(n, -1)
+
+    cov[lower] = cov.T[lower]
+
+    mu_err = table["MUERR_FINAL"].astype(float)
+
+    cov[np.diag_indices(n)] += mu_err ** 2
+
+    return DESSN5YRDataset(
+
+        z_hd=table["zHD"].astype(float),
+
+        z_hel=table["zHEL"].astype(float),
+
+        mu=table["MU"].astype(float),
+
+        mu_err=mu_err,
+
+        covariance=make_covariance(cov=cov),
 
         reference=entry["reference"],
 

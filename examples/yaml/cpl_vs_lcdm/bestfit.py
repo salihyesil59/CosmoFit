@@ -6,6 +6,15 @@ the cpl_vs_lcdm_full_cmb notebook reads it. Run from the repository root:
     python examples/yaml/cpl_vs_lcdm/bestfit.py lcdm_pantheonplus cpl_pantheonplus ...
 
 The names are the YAML files' in this folder.
+
+The minimum is found with the run's own theory, the fastcmb emulator.
+Each best point is then evaluated once more with plain CAMB, no
+emulator, and that chi2 is stored next to the emulated one as
+``chi2_camb`` (total and per likelihood): the model comparison can then
+be quoted on CAMB's numbers. ``--camb-only`` adds just that to the
+existing .bestfit.json files, without minimizing again:
+
+    python examples/yaml/cpl_vs_lcdm/bestfit.py --camb-only lcdm_pantheonplus ...
 """
 
 import json
@@ -16,7 +25,7 @@ from pathlib import Path
 import numpy as np
 from getdist import loadMCSamples
 
-from cosmofit.core import load_info, run
+from cosmofit.core import get_model, load_info, run
 
 HERE = Path(__file__).resolve().parent
 
@@ -44,11 +53,42 @@ def best_fit(name):
     out = minimizer.products()
     out["chi2_chain"] = chi2_chain
     out["k"] = len(sampled)
+    out["chi2_camb"] = camb_chi2(name, out["point"])
     Path(f"{prefix}.bestfit.json").write_text(json.dumps(out, indent=1))
     print(f"{name}: chi2 chain {chi2_chain:.2f} -> minimum {out['chi2']['total']:.2f} "
-          f"({out['n_evaluations']} evaluations)", flush=True)
+          f"({out['n_evaluations']} evaluations); with CAMB {out['chi2_camb']['total']:.2f}", flush=True)
+
+
+def camb_chi2(name, point):
+    """chi2, total and per likelihood, at ``point`` with CAMB in place of the emulator."""
+    info = load_info(str(HERE / f"{name}.yaml"))
+    for key in ("sampler", "output"):
+        info.pop(key)
+    info["theory"].pop("fastcmb")
+    info["theory"]["camb"] = None
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        model = get_model(info)
+        result = model.logposterior({n: point[n] for n in model.parameters.sampled})
+    parts = {k: -2.0 * float(v) for k, v in result.loglikes.items()}
+    return {"total": sum(parts.values()), **parts}
+
+
+def add_camb(name):
+    """Add ``chi2_camb`` to an existing .bestfit.json, without minimizing again."""
+    prefix = load_info(str(HERE / f"{name}.yaml"))["output"]
+    path = Path(f"{prefix}.bestfit.json")
+    out = json.loads(path.read_text())
+    out["chi2_camb"] = camb_chi2(name, out["point"])
+    path.write_text(json.dumps(out, indent=1))
+    print(f"{name}: chi2 emulator {out['chi2']['total']:.3f}, CAMB {out['chi2_camb']['total']:.3f} "
+          f"(difference {out['chi2_camb']['total'] - out['chi2']['total']:+.3f})", flush=True)
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:]:
-        best_fit(name)
+    args = sys.argv[1:]
+    step = best_fit
+    if args and args[0] == "--camb-only":
+        step, args = add_camb, args[1:]
+    for name in args:
+        step(name)

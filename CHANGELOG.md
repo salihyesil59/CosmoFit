@@ -16,6 +16,36 @@ worth more words than a feature that worked first time.
 
 ## Unreleased
 
+### The original DES-SN5YR release, and three checks on `cpl_vs_lcdm_full_cmb`
+
+`sn.des_sn5yr` takes `version: des-sn5yr-2024`: the original release
+(DES Collaboration 2024, 1829 SNe), the "DESY5" sample the DESI DR2
+paper combined with. The default stays the DES-Dovekie recalibration.
+The files are des-science/DES-SN5YR at tag 1.3; the systematics-only
+covariance is repacked as a float32 upper triangle, and `MUERR_FINAL`
+is added on its diagonal as in the release's own likelihood. With SNe
+alone, flat LCDM, it gives Omega_m = 0.351 (the paper: 0.352 +- 0.017),
+against 0.331 for Dovekie.
+
+The notebook's model comparison gains three sections, each reading files
+that separate runs produce, and saying so when they are missing:
+
+- **8.1** the best fits' chi2 with plain CAMB. `bestfit.py` now
+  evaluates each best point without the emulator too (`chi2_camb`);
+  `--camb-only` adds that to existing `.bestfit.json` files.
+- **8.2** the Bayes factor: the Savage-Dickey density ratio from the
+  existing chains, and nested sampling through the new `evidence.py`,
+  which keeps the DESI priors on w0, wa and puts the shared parameters
+  in one common box.
+- **8.3** the DES result on both releases, through
+  `lcdm_desy5_2024.yaml` and `cpl_desy5_2024.yaml`: the conclusions
+  attributed the gap to the DESI DR2 paper's DESY5 result to the data
+  release without having run the other one.
+
+The conclusions now say which statements wait on those runs, describe
+Delta AIC = +5 by the scale the notebook itself quotes, and note that
+sum m_nu is fixed.
+
 ### Linear f(R,T) through CAMB, as LCDM with scaled densities
 
 `frt_linear` was refused by the `camb` and `fastcmb` theories: it has
