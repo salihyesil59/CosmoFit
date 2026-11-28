@@ -82,18 +82,17 @@ def test_the_two_releases_give_their_own_omega_m():
         return (grid[int(np.argmin(chi2))] + 0.0224 + 0.06 / 93.14) / 0.49
 
     original = best_omega_m("des-sn5yr-2024")
-    dovekie = best_omega_m("des-sn5yr")
+    dovekie = best_omega_m("des-sn5yr-dovekie")
 
     assert abs(original - 0.352) < 0.005
     assert 0.010 < original - dovekie < 0.035
 
 
-def test_dovekie_has_a_name_of_its_own():
-    """``des-sn5yr-dovekie`` is the default under the name of its calibration."""
 
-    named = load_des_sn5yr(version="des-sn5yr-dovekie")
-    default = load_des_sn5yr()
+def test_the_two_versions_and_the_default():
+    """Dovekie is the default, and the first of exactly two versions."""
 
-    assert named.size == default.size == 1820
-    assert np.array_equal(named.mu, default.mu)
-    assert dataset_reference("des_sn5yr", "des-sn5yr-dovekie") == dataset_reference("des_sn5yr")
+    from cosmofit.data.loader import available_versions
+
+    assert available_versions("des_sn5yr") == ["des-sn5yr-dovekie", "des-sn5yr-2024"]
+    assert np.array_equal(load_des_sn5yr().mu, load_des_sn5yr(version="des-sn5yr-dovekie").mu)

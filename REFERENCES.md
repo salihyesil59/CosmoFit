@@ -267,7 +267,8 @@ Two relatives of HDE, differing only in the infrared cutoff put into
 - Data source: [des-science/DES-SN5YR](https://github.com/des-science/DES-SN5YR)
   (official data release; `4_DISTANCES_COVMAT/DES-Dovekie_HD.csv` and
   `STAT+SYS.npz`)
-- Used by: [`data/sn/des-sn5yr/`](src/cosmofit/data/sn/des-sn5yr/),
+- Used by: [`data/sn/des-sn5yr-dovekie/`](src/cosmofit/data/sn/des-sn5yr-dovekie/),
+  [`data/sn/des-sn5yr-2024/`](src/cosmofit/data/sn/des-sn5yr-2024/) (the original release, for comparison),
   [`likelihoods/des_sn5yr.py`](src/cosmofit/likelihoods/des_sn5yr.py)
 - **Note:** don't combine with Pantheon+ in the same fit -- see the
   module docstring for the sample overlap this would double-count.

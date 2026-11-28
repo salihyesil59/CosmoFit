@@ -23,7 +23,7 @@ likelihood:
   bao.desi:
     version: desi2025
   sn.des_sn5yr:                         # offset marginalized
-    version: des-sn5yr-dovekie          # the default, named; des-sn5yr-2024 is the original release
+    version: des-sn5yr-dovekie          # the default; des-sn5yr-2024 is the original release
   cc.chronometers:
     version: favale2023
 

@@ -34,8 +34,8 @@ class DESSN5YRLikelihood(BaseLikelihood, AnalyticOffsetMixin):
         Cosmology model instance (LCDM, CPL, ...).
 
     version
-        ``"des-sn5yr"`` (default) or its alias ``"des-sn5yr-dovekie"``:
-        the Dovekie recalibration. ``"des-sn5yr-2024"``: the original
+        ``"des-sn5yr-dovekie"`` (default): the Dovekie
+        recalibration. ``"des-sn5yr-2024"``: the original
         release, for comparison.
 
     marginalize_offset : bool, optional
@@ -75,7 +75,7 @@ class DESSN5YRLikelihood(BaseLikelihood, AnalyticOffsetMixin):
     def __init__(
         self,
         cosmology,
-        version: str = "des-sn5yr",
+        version: str = "des-sn5yr-dovekie",
         marginalize_offset: bool = True,
     ):
 

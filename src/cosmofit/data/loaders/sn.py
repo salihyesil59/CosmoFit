@@ -38,11 +38,12 @@ PANTHEON_FILES = {
 
 DES_SN5YR_FILES = {
 
-    "des-sn5yr": {
+    # The default (the first entry): the DES-Dovekie recalibration.
+    "des-sn5yr-dovekie": {
 
         "parent": "sn",
 
-        "folder": "des-sn5yr",
+        "folder": "des-sn5yr-dovekie",
 
         "data": "DES-SN5YR_HD.csv",
 
@@ -84,11 +85,6 @@ DES_SN5YR_FILES = {
     },
 
 }
-
-
-# "des-sn5yr-dovekie" names the default by its calibration, so that an
-# input can say which DES release it means. The same files, the same entry.
-DES_SN5YR_FILES["des-sn5yr-dovekie"] = DES_SN5YR_FILES["des-sn5yr"]
 
 
 UNION3_FILES = {
@@ -483,7 +479,7 @@ def load_pantheon(
 # ============================================================
 
 def load_des_sn5yr(
-    version: str = "des-sn5yr",
+    version: str = "des-sn5yr-dovekie",
 ) -> DESSN5YRDataset:
     """
     Load the DES-SN5YR (Dark Energy Survey 5-year) supernova
@@ -499,8 +495,8 @@ def load_des_sn5yr(
     Parameters
     ----------
     version : str, optional
-        ``"des-sn5yr"`` (default) or its alias ``"des-sn5yr-dovekie"``:
-        the DES-Dovekie recalibration (1820 SNe). ``"des-sn5yr-2024"``:
+        ``"des-sn5yr-dovekie"`` (default): the DES-Dovekie
+        recalibration (1820 SNe). ``"des-sn5yr-2024"``:
         the original release (1829 SNe), for comparison.
 
     Returns
