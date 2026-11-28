@@ -15,10 +15,19 @@ Priors
 The evidence depends on the prior volume, so the priors are part of the
 result. Two kinds are treated differently:
 
-* ``w0`` and ``wa`` keep the runs' flat priors, w0 in [-3, 1] and
-  wa in [-3, 2], as in DESI DR2. These are the priors the Bayes factor
-  is a statement about: widening them lowers ln Z(CPL) by the log of
-  the widening, with the fit unchanged.
+* ``w0`` and ``wa`` get DESI DR2's prior: flat in w0 in [-3, 1],
+  wa in [-3, 2], **and w0 + wa < 0**, so that the dark energy does not
+  dominate at high redshift (w -> w0 + wa there). That condition cuts
+  the corner w0 + wa >= 0 off the box, 4.5 of its 20 units of area.
+  The MCMC runs do not need it, their posteriors sit near
+  w0 + wa = -1.5; nested sampling does, as it explores the whole box,
+  and in that corner CAMB fails to converge and can crash the process
+  outright. ``EarlyMatterNested`` below rejects those points before
+  any theory is computed, and adds ln(20 / 15.5) to ln Z, so that the
+  evidence is the one for the prior normalized on the cut region.
+  These are the priors the Bayes factor is a statement about: widening
+  them lowers ln Z(CPL) by the log of the widening, with the fit
+  unchanged.
 * The six parameters both models share get one common box,
   ``SHARED`` below, far narrower than the MCMC runs' "wide, flat"
   priors (which nested sampling would spend most of its time crossing)
@@ -41,14 +50,58 @@ the cost of an MCMC run; start with ``--nlive 250`` to see how long one
 takes. The error on ln Z goes roughly as sqrt(information / nlive).
 """
 
+import math
 import shutil
 import sys
 import warnings
 from pathlib import Path
 
 from cosmofit.core import load_info, run
+from cosmofit.samplers.nested import _FLOOR, Nested
 
 HERE = Path(__file__).resolve().parent
+
+#: Area of the w0-wa prior: the box w0 in [-3, 1], wa in [-3, 2] (20),
+#: less the corner w0 + wa >= 0 (the triangle under wa = 2, w0 > -2: 4.5).
+W_BOX_AREA = (1 - (-3)) * (2 - (-3))
+W_PRIOR_AREA = W_BOX_AREA - 0.5 * 3 ** 2
+
+
+class EarlyMatterNested(Nested):
+    """
+    ``nested`` with DESI's condition w0 + wa < 0 on top of the box prior.
+
+    A point with w0 + wa >= 0 gets zero likelihood without a theory
+    being computed. dynesty's ln Z is then the integral over the box
+    prior, W_PRIOR_AREA / W_BOX_AREA times the one over the cut prior;
+    ``products`` corrects for that. LCDM has no w0, wa and is unaffected.
+    """
+
+    def initialize(self) -> None:
+
+        super().initialize()
+
+        self._cut = {"w0", "wa"} <= set(self.names)
+
+        if self._cut:
+            self._i_w0, self._i_wa = self.names.index("w0"), self.names.index("wa")
+
+    def _loglike(self, x):
+
+        if self._cut and x[self._i_w0] + x[self._i_wa] >= 0:
+            result = self.model._reject("prior: w0 + wa >= 0", 0.0)
+            return _FLOOR, self._columns_of(x, result)
+
+        return super()._loglike(x)
+
+    def products(self) -> dict:
+
+        p = super().products()
+
+        if self._cut:
+            p["log_evidence"] += math.log(W_BOX_AREA / W_PRIOR_AREA)
+
+        return p
 
 #: One prior box for the parameters both models share, the same for
 #: LCDM and CPL and for every SN set. Posteriors of the six MCMC runs
@@ -77,8 +130,14 @@ def nested_info(name, nlive=500, dlogz=0.1):
     emu_nested = out_dir / emu.parent.name / emu.name
     info["theory"]["fastcmb"]["training_file"] = str(emu_nested)
 
-    info["sampler"] = {"nested": {"nlive": nlive, "dlogz": dlogz}}
+    # By import path, so that the written input stays plain YAML.
+    if str(HERE) not in sys.path:
+        sys.path.insert(0, str(HERE))
+    info["sampler"] = {"nested": {"class": "evidence:EarlyMatterNested", "nlive": nlive, "dlogz": dlogz}}
     info["output"] = str(out_dir / name)
+    # A nested run cannot be resumed: a rerun, or one after a stopped
+    # run, starts over on its own prefix (the emulator files are kept).
+    info["force"] = True
     return info, emu.parent, emu_nested.parent
 
 

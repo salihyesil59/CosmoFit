@@ -57,6 +57,17 @@ on Dovekie: the gap is the recalibration, not the pipeline. With CAMB in
 place of the emulator, no best fit's chi2 moves by more than 0.006. The
 nested-sampling evidence (8.2) has not been run yet.
 
+The first attempt at it found that `evidence.py` left out half of the
+DESI prior it claims to keep: w0 + wa < 0. Nested sampling, unlike the
+MCMC runs, explores the whole w0-wa box, reached the corner
+w0 + wa >= 0 where CAMB fails to converge, and two of the three CPL
+runs died in CAMB with a segmentation fault. Those points are now
+rejected before any theory is computed, ln Z is corrected to the prior
+normalized on the cut region (+ln(20/15.5)), and the Savage-Dickey
+ratio uses the same prior density, 1/15.5, which raises its ln B by
+0.25. A rerun of `evidence.py` now starts over on its own output
+instead of refusing because a stopped run left files behind.
+
 ### Linear f(R,T) through CAMB, as LCDM with scaled densities
 
 `frt_linear` was refused by the `camb` and `fastcmb` theories: it has
