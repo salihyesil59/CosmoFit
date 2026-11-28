@@ -86,6 +86,11 @@ DES_SN5YR_FILES = {
 }
 
 
+# "des-sn5yr-dovekie" names the default by its calibration, so that an
+# input can say which DES release it means. The same files, the same entry.
+DES_SN5YR_FILES["des-sn5yr-dovekie"] = DES_SN5YR_FILES["des-sn5yr"]
+
+
 UNION3_FILES = {
 
     "union3": {
@@ -494,7 +499,9 @@ def load_des_sn5yr(
     Parameters
     ----------
     version : str, optional
-        Dataset version.
+        ``"des-sn5yr"`` (default) or its alias ``"des-sn5yr-dovekie"``:
+        the DES-Dovekie recalibration (1820 SNe). ``"des-sn5yr-2024"``:
+        the original release (1829 SNe), for comparison.
 
     Returns
     -------

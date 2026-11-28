@@ -86,3 +86,14 @@ def test_the_two_releases_give_their_own_omega_m():
 
     assert abs(original - 0.352) < 0.005
     assert 0.010 < original - dovekie < 0.035
+
+
+def test_dovekie_has_a_name_of_its_own():
+    """``des-sn5yr-dovekie`` is the default under the name of its calibration."""
+
+    named = load_des_sn5yr(version="des-sn5yr-dovekie")
+    default = load_des_sn5yr()
+
+    assert named.size == default.size == 1820
+    assert np.array_equal(named.mu, default.mu)
+    assert dataset_reference("des_sn5yr", "des-sn5yr-dovekie") == dataset_reference("des_sn5yr")

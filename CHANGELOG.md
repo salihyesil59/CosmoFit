@@ -20,7 +20,8 @@ worth more words than a feature that worked first time.
 
 `sn.des_sn5yr` takes `version: des-sn5yr-2024`: the original release
 (DES Collaboration 2024, 1829 SNe), the "DESY5" sample the DESI DR2
-paper combined with. The default stays the DES-Dovekie recalibration.
+paper combined with, for comparison. The default stays the DES-Dovekie
+recalibration, which can now also be named `des-sn5yr-dovekie`.
 The files are des-science/DES-SN5YR at tag 1.3; the systematics-only
 covariance is repacked as a float32 upper triangle, and `MUERR_FINAL`
 is added on its diagonal as in the release's own likelihood. With SNe

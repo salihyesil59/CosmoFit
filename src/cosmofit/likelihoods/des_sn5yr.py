@@ -34,7 +34,9 @@ class DESSN5YRLikelihood(BaseLikelihood, AnalyticOffsetMixin):
         Cosmology model instance (LCDM, CPL, ...).
 
     version
-        DES-SN5YR dataset version.
+        ``"des-sn5yr"`` (default) or its alias ``"des-sn5yr-dovekie"``:
+        the Dovekie recalibration. ``"des-sn5yr-2024"``: the original
+        release, for comparison.
 
     marginalize_offset : bool, optional
         If True (default), the constant distance-modulus offset

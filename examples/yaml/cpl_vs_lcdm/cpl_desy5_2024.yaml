@@ -1,8 +1,9 @@
 # CPL as in cpl_des_sn5yr.yaml, but with the ORIGINAL DES-SN5YR release
 # (DES Collaboration 2024, 1829 SNe) instead of the DES-Dovekie
-# recalibration CosmoFit loads by default. This is the "DESY5" sample the
-# DESI DR2 paper combined with; the run checks that the difference between
-# the notebook's DES result and the paper's comes from the data release.
+# recalibration CosmoFit loads by default (des-sn5yr-dovekie). This is
+# the "DESY5" sample the DESI DR2 paper combined with; the run checks
+# that the difference between the notebook's DES result and the paper's
+# comes from the data release.
 # The emulator's training points are shared with the other CPL runs.
 #
 # Run from the repository root:
