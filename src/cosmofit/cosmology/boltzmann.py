@@ -107,10 +107,6 @@ _UNSUPPORTED = {
         "f(T) gravity modifies the field equations themselves; "
         "CAMB's perturbation solver assumes GR.",
 
-    "FRTLinear":
-        "f(R,T) gravity modifies the field equations themselves; "
-        "CAMB's perturbation solver assumes GR.",
-
     "FRHuSawicki":
         "f(R) Hu-Sawicki has an LCDM background by construction, so "
         "CAMB would run happily and return LCDM's C_l with f_R0 "
@@ -145,6 +141,11 @@ def supports_cmb_spectra(model) -> tuple[bool, str]:
     cls = model if isinstance(model, type) else type(model)
 
     name = cls.__name__
+
+    # A model that is LCDM with scaled densities (linear f(R,T)) is
+    # given to CAMB as that -- see `scale_densities`.
+    if hasattr(cls, "camb_cosmology"):
+        return True, ""
 
     # Walk the MRO so a subclass of a refused model is refused for
     # the same reason, rather than slipping past under a new name.
@@ -199,6 +200,73 @@ def supports_cmb_spectra(model) -> tuple[bool, str]:
         )
 
     return True, ""
+
+
+def scale_densities(
+    camb,
+    pars,
+    omega_b: float,
+    omega_cb: float,
+    N_eff: float,
+    matter: float,
+    radiation: float,
+) -> None:
+    """
+    Scale the standard fluids CAMB was given in ``pars``: matter by
+    ``matter``, radiation by ``radiation`` -- the LCDM universe with the
+    expansion of a model that is LCDM with each fluid scaled (linear
+    f(R,T)'s ``camb_cosmology``). The cosmological constant then
+    follows from flatness.
+
+    The baryons stay as they are -- recombination and the acoustic
+    peaks see the real baryon density -- and cold dark matter takes
+    the rest of the matter. The photons are fixed by the CMB
+    temperature, so the extra radiation is extra neutrino species.
+    The massive neutrino is scaled as radiation (its states, at the
+    same mass per state), and cold dark matter makes up what it then
+    lacks as matter: exact for the expansion while it is relativistic
+    and once it is not, and off between by a fraction of order
+    ``(matter - radiation) omega_nu / omega_m`` -- 1e-5 in ``H`` for
+    f(R,T)'s ``beta = 0.02``. Helium is BBN's for the effective
+    ``N_eff``.
+
+    ``omega_cb`` is the physical density of baryons and cold dark
+    matter, without the massive neutrino.
+
+    Raises
+    ------
+    BoltzmannError
+        If the scaled radiation leaves no room for the massive
+        neutrino, or the scaled matter none for cold dark matter.
+    """
+
+    from cosmofit.cosmology.calculators.sound_horizon import NEFF_STANDARD, NU_ENERGY_FACTOR
+
+    photons = 1.0 / NU_ENERGY_FACTOR
+    N_eff = radiation * (N_eff + photons) - photons
+
+    massive = pars.nu_mass_degeneracies[0] * radiation if pars.num_nu_massive else 0.0
+    massless = N_eff - massive
+
+    if massless < 0.0:
+        raise BoltzmannError(
+            f"an effective N_eff of {N_eff:.3g} is less than the massive "
+            f"neutrino's {massive:.3g}."
+        )
+
+    omega_nu = pars.omnuh2
+
+    if pars.num_nu_massive:
+        pars.nu_mass_degeneracies = [massive]
+
+    pars.num_nu_massless = massless
+    pars.omnuh2 = omega_nu * radiation
+    pars.omch2 = matter * (omega_cb + omega_nu) - omega_b - pars.omnuh2
+
+    if pars.omch2 <= 0.0:
+        raise BoltzmannError("no cold dark matter is left in the scaled matter.")
+
+    pars.YHe = camb.bbn.get_predictor().Y_He(omega_b, N_eff - NEFF_STANDARD)
 
 
 class BoltzmannError(RuntimeError):
@@ -466,9 +534,9 @@ class CAMBBackend:
 
         )
 
-        if hasattr(self.cosmo, "w"):
+        if hasattr(self.cosmo, "w") or hasattr(self.cosmo, "camb_cosmology"):
 
-            # A model's w(z) can depend on parameters beyond the
+            # A model's w(z), or its scaled densities, can depend on parameters beyond the
             # standard set (GCG's A_s/alpha, a custom model's
             # extras), so key on the whole container rather than on
             # a guessed subset.
@@ -538,6 +606,18 @@ class CAMBBackend:
             tau=cosmo.tau_reio,
 
         )
+
+        if hasattr(cosmo, "camb_cosmology"):
+
+            scale_densities(
+
+                camb, pars,
+
+                omega_b=cosmo.omega_b_h2, omega_cb=cosmo.omega_m_h2 - self.omega_nu_h2,
+
+                N_eff=cosmo.N_eff, **cosmo.camb_cosmology(),
+
+            )
 
         pars.InitPower.set_params(
 

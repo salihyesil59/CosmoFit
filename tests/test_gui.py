@@ -395,6 +395,20 @@ def test_model_that_cannot_do_cmb_spectra_says_so_before_running():
     assert "cannot be used with the full CMB spectra" in messages
 
 
+def test_linear_f_R_T_is_offered_with_the_cmb_spectra():
+    """
+    CAMB computes linear f(R,T) as LCDM with scaled densities since
+    2.5.0; the page refused it with the CMB until the fitter's own CAMB
+    backend did too.
+    """
+
+    app = _apply_preset(_fresh(), "Full CMB from scratch")
+
+    app = _select_model(app, "FRTLinear")
+
+    assert "cannot be used with the full CMB spectra" not in _messages(app)
+
+
 def test_modified_gravity_without_growth_data_is_flagged():
     """
     f(R) Hu-Sawicki's background *is* LCDM's by construction, so a

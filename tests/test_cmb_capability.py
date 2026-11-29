@@ -47,6 +47,19 @@ def test_smooth_dark_energy_is_supported(model):
     assert supported, reason
 
 
+def test_linear_f_R_T_is_supported_as_lcdm_with_scaled_densities():
+    """
+    Its expansion is LCDM's with each fluid scaled, which is what CAMB
+    is given (``camb_cosmology``); its ``mu`` does not refuse it.
+    """
+
+    from cosmofit import FRTLinear
+
+    supported, reason = supports_cmb_spectra(FRTLinear)
+
+    assert supported, reason
+
+
 def test_interacting_dark_energy_is_refused():
 
     supported, reason = supports_cmb_spectra(IDE)

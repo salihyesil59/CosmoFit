@@ -529,6 +529,34 @@ def test_f_R_T_at_beta_zero_is_lcdm():
         )
 
 
+def test_f_R_T_spectra_are_the_old_backends():
+    """
+    The fitter's own classes, which the GUI runs, give f(R,T) to CAMB
+    the same way: the old backend refused it until 2.5.0, so a fit with
+    the CMB spectra could only be written as a native input.
+    """
+
+    from cosmofit.cosmology.boltzmann import CAMBBackend
+
+    m = model("frt_linear", beta=0.03)
+    evaluate(m)
+
+    cls = cosmofit.FRTLinear.PARAMS_CLASS
+    old = CAMBBackend(cosmofit.FRTLinear(cls(**{**cls.defaults(), **BASE, "beta": 0.03})))
+
+    reference = old.cls(lmin=2)
+    Cl = m.provider.get_Cl()
+
+    for name in ("TT", "EE"):
+        np.testing.assert_allclose(Cl[name.lower()][2:2509], reference[name], rtol=3e-5)
+
+    # beta moves the spectra, so it must be part of the old backend's cache key.
+    lcdm = CAMBBackend(cosmofit.FRTLinear(cls(**{**cls.defaults(), **BASE, "beta": 0.0})))
+
+    assert lcdm._parameter_key() != old._parameter_key()
+    assert np.max(np.abs(lcdm.cls(lmin=2)["TT"] / reference["TT"] - 1.0)) > 1e-3
+
+
 def test_f_R_T_without_room_for_the_massive_neutrino_is_rejected():
 
     m = model("frt_linear", beta=-0.15)

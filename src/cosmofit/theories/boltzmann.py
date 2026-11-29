@@ -39,8 +39,7 @@ import math
 import numpy as np
 
 from cosmofit.core.component import ComponentError, Theory
-from cosmofit.cosmology.boltzmann import BoltzmannError, _import_camb
-from cosmofit.cosmology.calculators.sound_horizon import NEFF_STANDARD, NU_ENERGY_FACTOR
+from cosmofit.cosmology.boltzmann import BoltzmannError, _import_camb, scale_densities
 from cosmofit.cosmology.core.constants import Tcmb
 
 from .dark_energy import DarkEnergy
@@ -408,49 +407,14 @@ class CAMB(Theory):
     def _scale_densities(self, pars, d, scale) -> None:
         """
         Scale the standard fluids CAMB was given: matter by
-        ``scale["matter"]``, radiation by ``scale["radiation"]``.
-
-        The baryons stay as they are -- recombination and the acoustic
-        peaks see the real baryon density -- and cold dark matter takes
-        the rest of the matter. The photons are fixed by the CMB
-        temperature, so the extra radiation is extra neutrino species.
-        The massive neutrino is scaled as radiation (its states, at the
-        same mass per state), and cold dark matter makes up what it
-        then lacks as matter: exact for the expansion while it is
-        relativistic and once it is not, and off between by a fraction
-        of order ``(matter - radiation) omega_nu / omega_m`` -- 1e-5 in
-        ``H`` for f(R,T)'s ``beta = 0.02``. Helium is BBN's for the
-        effective ``N_eff``.
+        ``scale["matter"]``, radiation by ``scale["radiation"]`` (see
+        :func:`~cosmofit.cosmology.boltzmann.scale_densities`, which the
+        fitter's own CAMB backend uses too).
         """
 
-        matter, radiation = scale["matter"], scale["radiation"]
-
-        photons = 1.0 / NU_ENERGY_FACTOR
-        N_eff = radiation * (d["N_eff"] + photons) - photons
-
-        massive = pars.nu_mass_degeneracies[0] * radiation if pars.num_nu_massive else 0.0
-        massless = N_eff - massive
-
-        if massless < 0.0:
-            raise BoltzmannError(
-                f"an effective N_eff of {N_eff:.3g} is less than the massive "
-                f"neutrino's {massive:.3g}."
-            )
-
-        omega_nu = pars.omnuh2
-
-        if pars.num_nu_massive:
-            pars.nu_mass_degeneracies = [massive]
-
-        pars.num_nu_massless = massless
-        pars.omnuh2 = omega_nu * radiation
-        pars.omch2 = matter * (d["omega_cb"] + omega_nu) - d["omega_b"] - pars.omnuh2
-
-        if pars.omch2 <= 0.0:
-            raise BoltzmannError("no cold dark matter is left in the scaled matter.")
-
-        pars.YHe = self.camb.bbn.get_predictor().Y_He(
-            d["omega_b"], N_eff - NEFF_STANDARD,
+        scale_densities(
+            self.camb, pars, omega_b=d["omega_b"], omega_cb=d["omega_cb"], N_eff=d["N_eff"],
+            matter=scale["matter"], radiation=scale["radiation"],
         )
 
     def calculate(self, state: dict, want_derived: bool = True, **params):

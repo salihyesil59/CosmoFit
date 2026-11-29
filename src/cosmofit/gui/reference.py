@@ -430,7 +430,10 @@ MODEL_INFO = {
         what="f(R,T) gravity: gravity couples to the trace of the "
              "matter stress-energy tensor as well as to curvature. "
              "Ω_L follows from Ω_m, Ω_k and β through E(0) = 1, so "
-             "H₀ is the Hubble rate today.",
+             "H₀ is the Hubble rate today. Its expansion is ΛCDM's "
+             "with each fluid scaled, which is how CAMB computes its "
+             "CMB spectra; their perturbations are GR's with those "
+             "densities, close to this model's μ = 1 + 3β.",
         params="**β** the matter-geometry coupling (Ω_L is derived)",
         reduces="GR at β = 0 (with Ω_L = 1 - Ω_m)",
         ref="Harko, Lobo, Nojiri & Odintsov (2011).",
@@ -609,11 +612,13 @@ DATASET_INFO = {
 
     "des_sn5yr": dict(
         observable="distance modulus μ",
-        n="1820 SNe", z="0.025 – 1.14",
+        n="1820 SNe (1829 in the 2024 release)", z="0.025 – 1.14",
         what=(
-            "Dark Energy Survey 5-year sample, in its DES-Dovekie "
-            "recalibration (Popovic et al. 2026), which supersedes "
-            "the original 2024 release. Of the three SN "
+            "Dark Energy Survey 5-year sample, by default in its "
+            "DES-Dovekie recalibration (Popovic et al. 2026). The "
+            "version des-sn5yr-2024 is the original release, the "
+            "\"DESY5\" the DESI DR2 paper combined with: compare the "
+            "two before quoting a w₀-w_a result. Of the three SN "
             "compilations this one pulls hardest away from a "
             "cosmological constant -- which is exactly why it is worth "
             "running all three separately."

@@ -182,3 +182,20 @@ class FRTLinear(Cosmology):
         """
 
         return np.full_like(np.asarray(a, dtype=float), 1.0 + 3.0 * self.beta)
+
+    # ---------------------------------------------------------
+
+    def camb_cosmology(self) -> dict[str, float]:
+        """
+        The LCDM universe with this one's expansion, for CAMB, as factors
+        on the standard fluids' densities: matter scaled by
+        ``1 + 3 beta``, radiation by ``1 + (8/3) beta`` (each fluid enters
+        as ``(1 + 3 beta) rho - beta p``), and the cosmological constant
+        by ``1 + 4 beta``, which flatness then gives CAMB by itself.
+
+        The perturbations are then general relativity's with the scaled
+        densities: close to :meth:`mu`, but not the same model at the
+        level of the perturbation equations.
+        """
+
+        return {"matter": 1.0 + 3.0 * self.beta, "radiation": 1.0 + 8.0 * self.beta / 3.0}
