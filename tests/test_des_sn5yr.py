@@ -13,6 +13,7 @@ against was.
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from cosmofit.data.loader import dataset_reference, load_des_sn5yr
 
@@ -96,3 +97,15 @@ def test_the_two_versions_and_the_default():
 
     assert available_versions("des_sn5yr") == ["des-sn5yr-dovekie", "des-sn5yr-2024"]
     assert np.array_equal(load_des_sn5yr().mu, load_des_sn5yr(version="des-sn5yr-dovekie").mu)
+
+
+def test_the_name_of_the_default_up_to_2_4_still_loads_it():
+    """
+    ``des-sn5yr`` was the default's version name up to 2.4.0; an input
+    that wrote it loads the same data, with a warning, not an error.
+    """
+
+    with pytest.warns(DeprecationWarning, match="des-sn5yr-dovekie"):
+        data = load_des_sn5yr(version="des-sn5yr")
+
+    assert np.array_equal(data.mu, load_des_sn5yr().mu)

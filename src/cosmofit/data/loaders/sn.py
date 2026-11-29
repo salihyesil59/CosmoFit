@@ -5,6 +5,7 @@ Type Ia supernovae: Pantheon+, DES-SN5YR and Union3.
 from __future__ import annotations
 
 import csv
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -498,11 +499,29 @@ def load_des_sn5yr(
         ``"des-sn5yr-dovekie"`` (default): the DES-Dovekie
         recalibration (1820 SNe). ``"des-sn5yr-2024"``:
         the original release (1829 SNe), for comparison.
+        ``"des-sn5yr"``, the default's name up to 2.4.0, still
+        loads it, with a ``DeprecationWarning``.
 
     Returns
     -------
     DESSN5YRDataset
     """
+
+    if version == "des-sn5yr":
+
+        # The default's name up to 2.4.0.
+        warnings.warn(
+
+            "DES-SN5YR version 'des-sn5yr' is now named "
+            "'des-sn5yr-dovekie'; the old name will be removed.",
+
+            DeprecationWarning,
+
+            stacklevel=2,
+
+        )
+
+        version = "des-sn5yr-dovekie"
 
     entry = _validate_version(
 
