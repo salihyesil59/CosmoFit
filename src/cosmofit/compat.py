@@ -706,11 +706,17 @@ def fisher_on_core(fitter, point: dict | None = None) -> dict:
     }
 
 
-def evidence_on_core(fitter, nlive: int = 400, dlogz: float = 0.05, seed: int | None = 42):
+def evidence_on_core(fitter, nlive: int = 400, dlogz: float = 0.05, seed: int | None = 42,
+                     info: dict | None = None):
     """
     :func:`stats.nested.run_nested`, by the core's ``nested`` sampler,
     returned as the same :class:`~stats.nested.NestedResult`, so
     :func:`stats.evidence.bayes_factor` compares it as before.
+
+    ``info`` is the core input to integrate, without its sampler -- one
+    :func:`fast_info` wrote, whose emulator then screens the proposals
+    (:mod:`cosmofit.samplers.nested`). By default the fitter's own
+    classes. Its free parameters must be the fitter's.
     """
 
     from cosmofit.core import run
@@ -718,7 +724,12 @@ def evidence_on_core(fitter, nlive: int = 400, dlogz: float = 0.05, seed: int | 
 
     options = {"nlive": int(nlive), "dlogz": float(dlogz)}
 
-    _, core = run(_core_info(fitter, "nested", options), seed=seed)
+    if info is None:
+        info = _core_info(fitter, "nested", options)
+    else:
+        info = _finish_info(info, "nested", options)
+
+    _, core = run(info, seed=seed)
 
     products = core.products()
 
@@ -728,13 +739,18 @@ def evidence_on_core(fitter, nlive: int = 400, dlogz: float = 0.05, seed: int | 
     counts = np.random.default_rng(seed).multinomial(len(weights), weights)
     samples = np.repeat(products["samples"], counts, axis=0)
 
+    # In the fitter's order and names: a native input has its own.
+    rename = _renamed(fitter)
+    names = list(products["names"])
+    samples = samples[:, [names.index(rename.get(name, name)) for name in fitter.free_params]]
+
     width = np.asarray(fitter.prior.upper) - np.asarray(fitter.prior.lower)
 
     return NestedResult(
         log_evidence=products["log_evidence"],
         log_evidence_error=products["log_evidence_error"],
         samples=samples,
-        free_params=list(products["names"]),
+        free_params=list(fitter.free_params),
         prior_volume=float(np.prod(width)),
         n_live=products["nlive"],
         n_evaluations=products["n_evaluations"],

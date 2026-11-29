@@ -1009,7 +1009,7 @@ def _render_evidence(fits: list[Fitter], labels: list[str]) -> None:
     which is exactly what makes it able to compare models at all.
     """
 
-    from cosmofit.compat import evidence_on_core
+    from cosmofit.compat import evidence_on_core, fast_info
     from cosmofit.stats import evidence as evidence_mod
 
     try:
@@ -1038,6 +1038,21 @@ def _render_evidence(fits: list[Fitter], labels: list[str]) -> None:
              "for the two- to four-parameter fits this app runs.",
     )
 
+    # CAMB emulated as the run emulated it, from the CAMB points the
+    # run kept: the emulator then also screens the proposals, and every
+    # point kept has its full-accuracy answer (see samplers.nested).
+    last = st.session_state.get("last_run_fastcmb") or {}
+    emulated = list(last.get("emulated") or [])
+    training = list(last.get("training") or [])
+
+    if any(emulated):
+        st.caption(
+            "CMB spectra: fastcmb, as in the run. A proposal its "
+            "emulator puts clearly below the live points is rejected "
+            "without CAMB; every point kept has the answer it would "
+            "have without that screening, so ln Z is the same."
+        )
+
     if not st.button("Run nested sampling", width="stretch"):
         st.caption(
             f"Roughly 10⁴–10⁵ likelihood evaluations per model, "
@@ -1055,7 +1070,14 @@ def _render_evidence(fits: list[Fitter], labels: list[str]) -> None:
             i / len(fits), text=f"Nested sampling {label} ({i + 1}/{len(fits)})",
         )
 
-        results[label] = evidence_on_core(fit, nlive=int(n_live))
+        info = None
+        if i < len(emulated) and emulated[i]:
+            try:
+                info = fast_info(fit, training_file=training[i] if i < len(training) else None)
+            except ValueError:
+                info = None   # this model's CAMB is not emulated; exact, as before
+
+        results[label] = evidence_on_core(fit, nlive=int(n_live), info=info)
 
     progress.empty()
 

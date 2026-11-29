@@ -418,6 +418,7 @@ def _run(plan) -> None:
     fits = []
     messages = []
     emulated = []   # per model, whether fastcmb stood in for CAMB
+    training = []   # per model, the file of fastcmb's CAMB points, or None
 
     n_models = len(plan.slots)
 
@@ -487,18 +488,18 @@ def _run(plan) -> None:
             # so the processes share them and the next fit starts
             # from them.
             info = None
+            points = None
 
             if plan.fastcmb:
-                training = None
                 if plan.chain_dir:
                     folder = os.path.join(plan.chain_dir, "fastcmb")
                     os.makedirs(folder, exist_ok=True)
-                    training = os.path.join(folder, slot.name)
+                    points = os.path.join(folder, slot.name)
                 try:
-                    info = fast_info(fit, training_file=training)
+                    info = fast_info(fit, training_file=points)
                 except ValueError as exc:
                     messages.append(("info", f"{model_label}: CAMB without fastcmb -- {exc}"))
-                if info is not None and training is None and options.get("processes", 1) > 1:
+                if info is not None and points is None and options.get("processes", 1) > 1:
                     options["processes"] = 1
                     messages.append((
                         "info",
@@ -508,6 +509,7 @@ def _run(plan) -> None:
                     ))
 
             emulated.append(info is not None)
+            training.append(points if info is not None else None)
 
             # The best fit first: the chains start there, which is
             # where the posterior is.
@@ -570,7 +572,7 @@ def _run(plan) -> None:
             fits.append((fit, free_params))
 
     except Exception as exc:
-        for key in ("fits", "fit_labels", "fit_plot_labels", "last_run"):
+        for key in ("fits", "fit_labels", "fit_plot_labels", "last_run", "last_run_fastcmb"):
             st.session_state.pop(key, None)
         panel.clear()
         for kind, text in messages:
@@ -618,6 +620,10 @@ def _run(plan) -> None:
         seed=plan.seed,
         fastcmb=bool(emulated and emulated[0]),
     )
+
+    # Per model, for the evidence to emulate CAMB as the run did. Not in
+    # `last_run`, which is the Python snippet's arguments.
+    st.session_state["last_run_fastcmb"] = dict(emulated=list(emulated), training=list(training))
 
     reused = sum(bool(getattr(f.sampler, "reused", False)) for f in fitted)
 

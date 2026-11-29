@@ -508,3 +508,27 @@ def test_fastcmb_chains_come_back_in_the_fitters_order():
     assert np.all((60 <= samples[:, 0]) & (samples[:, 0] <= 75))     # H0
     assert np.all((2.5 < samples[:, 1]) & (samples[:, 1] < 3.5))     # ln1e10As
     assert np.all(samples[:, 2] < 0.2)                                # tau_reio
+
+
+def test_evidence_with_fastcmb_comes_back_in_the_fitters_order():
+    """
+    The GUI's evidence emulates CAMB as its run did: the core's nested
+    sampler on :func:`fast_info`'s input, whose parameters are in the
+    core's order, handed back as the fitter's.
+    """
+
+    pytest.importorskip("dynesty")
+
+    fitter = _lowe(["H0", "ln1e10As", "tau_reio"])
+
+    result = quiet(evidence_on_core, fitter, nlive=25, dlogz=5.0, seed=2, info=fast_info(fitter))
+
+    assert result.free_params == fitter.free_params
+    assert np.isfinite(result.log_evidence)
+
+    # Nested sampling covers the prior: each column inside its own
+    # parameter's box, which no two of these share.
+    lower, upper = np.asarray(fitter.prior.lower), np.asarray(fitter.prior.upper)
+
+    assert np.all((lower <= result.samples) & (result.samples <= upper))
+    assert np.ptp(result.samples[:, 0]) > 1.0                          # H0, not tau
