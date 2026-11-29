@@ -1091,7 +1091,9 @@ guide, and makes it fast. **v2.3.0** adds `fastcmb`, CAMB with an
 emulator in front of it, and Hu-Sawicki f(R) through MGCAMB.
 **v2.4.0** brings `fastcmb` to the graphical interface, with a live
 view of a run, a summary of the results, and the data combinations and
-model setups papers use. It is on
+model setups papers use. **v2.5.0** adds the original DES-SN5YR
+release beside the DES-Dovekie one, runs linear f(R,T) through CAMB,
+and screens nested sampling's proposals with the emulator. It is on
 [PyPI](https://pypi.org/project/cosmofit/) with an
 [API reference](https://salihyesil59.github.io/CosmoFit/). The full
 release history -- what each version changed, and for many of them

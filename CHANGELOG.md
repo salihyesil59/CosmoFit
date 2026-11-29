@@ -14,7 +14,47 @@ Each entry says what changed and, where it matters more, *how it was
 found out to be wrong* -- a bug that produced a plausible number is
 worth more words than a feature that worked first time.
 
-## Unreleased
+## v2.5.0
+
+The original DES-SN5YR release joins the DES-Dovekie one, linear
+f(R,T) runs through CAMB (in the GUI too), and nested sampling keeps DESI's
+`w0 + wa < 0` and screens its proposals with the emulator, as the MCMC
+does. The nested-sampling evidence of `cpl_vs_lcdm_full_cmb` (its
+section 8.2) is left for a later release: the runs take days.
+
+### Nested sampling screens its proposals with the emulator
+
+A new live point only has to beat the lowest `ln L` among the live
+points. With `fastcmb`, each proposal is now first evaluated with the
+emulator's answers allowed, and rejected without CAMB if its `ln L`,
+raised by the margin the MCMC's screening uses, is still below that
+threshold. Every point kept has the answer it would have without the
+screening (CAMB, or the emulator within its tolerance), so `ln Z` does
+not change; the test checks it against the closed-form evidence of a
+Gaussian, and that every dead point carries the exact likelihood. It
+matters most at the start, where the live points are spread over the
+whole prior and the emulator, unsure there, would otherwise run CAMB
+for nearly every proposal. `screen: false` turns it off;
+`screen_margin` (3) sets the margin. `run(info, callback=f)` now
+reports each iteration's calls, `ln Z` and remaining `delta_logz`, and
+the products say how many proposals were screened out and in.
+
+The GUI's Bayesian evidence, which always computed the CMB with CAMB,
+now emulates it as the run did, starting from the CAMB points the run
+kept (`compat.evidence_on_core(info=fast_info(fit))`).
+
+### Linear f(R,T) with the CMB spectra in the GUI
+
+The `camb` theory computed f(R,T)'s spectra (below), but the fitter's
+own CAMB backend, which the GUI and the 1.x API use, still refused the
+model, so the GUI would not offer it with the full CMB. That backend
+now gives CAMB the same scaled densities, through the same code
+(`cosmology.boltzmann.scale_densities`), and its spectra agree with the
+`camb` theory's to 3e-5. Its cache key, which held the extra
+parameters of models with a `w(z)` alone, holds `beta` too.
+
+The GUI's description of DES-SN5YR names both versions; it described
+the Dovekie one alone.
 
 ### The original DES-SN5YR release, and three checks on `cpl_vs_lcdm_full_cmb`
 
@@ -23,8 +63,9 @@ worth more words than a feature that worked first time.
 paper combined with, for comparison. The default stays the DES-Dovekie
 recalibration, whose version is renamed from `des-sn5yr` to
 `des-sn5yr-dovekie` so that the two versions say which release they are.
-An input that wrote `version: des-sn5yr` explicitly must change to the
-new name; one that left the version out loads the same data as before.
+An input that left the version out loads the same data as before; one
+that wrote `version: des-sn5yr` still loads it too, with a
+`DeprecationWarning` naming the new name.
 The files are des-science/DES-SN5YR at tag 1.3; the systematics-only
 covariance is repacked as a float32 upper triangle, and `MUERR_FINAL`
 is added on its diagonal as in the release's own likelihood. With SNe
