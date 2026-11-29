@@ -16,6 +16,25 @@ prior here too and not the box around it.
 The dead points are written to ``.1.txt`` with their posterior weights
 -- getdist reads unequal weights as they are -- and ``ln Z`` with its
 error to ``.evidence.yaml``. A run cannot be resumed.
+
+Screening
+---------
+A new live point only has to beat the lowest ``ln L`` among the live
+points, ``L*``. With a theory that can answer approximately -- the
+``fastcmb`` theory, from its emulator, where CAMB would otherwise run --
+each proposal is first evaluated with approximate answers allowed, and
+rejected if its ``ln L``, raised by the margin of the
+:mod:`~cosmofit.samplers.mcmc` screening, ``screen_margin * e *
+(1 + sqrt(2 g))``, is still below ``L*`` (``e`` the predicted ``ln L``
+error, ``g`` how far the point is below the best ``ln L`` found). A
+rejected proposal enters nothing but the count of calls; every point
+kept is evaluated exactly, so ``ln Z`` is unchanged. It matters most
+early on, where the live points are far out in the prior and the
+emulator, unsure there, would run CAMB for nearly every proposal.
+
+``run(info, callback=f)`` calls ``f`` after every iteration with the
+iteration, the calls, ``ln Z`` so far, the estimated remaining
+``delta_logz`` and the stopping ``dlogz``.
 """
 
 from __future__ import annotations
@@ -52,6 +71,11 @@ class Nested(Sampler):
         and ``"auto"``.
     max_calls : int, optional
         Likelihood evaluations before stopping.
+    screen : bool
+        Screen proposals with the approximate answers of the theories
+        that give them (see above). Default True.
+    screen_margin : float
+        Predicted errors the screening allows for. Default 3.
     """
 
     defaults = {
@@ -60,6 +84,8 @@ class Nested(Sampler):
         "bound": "multi",
         "sample": "auto",
         "max_calls": None,
+        "screen": True,
+        "screen_margin": 3.0,
     }
 
     def initialize(self) -> None:
@@ -72,16 +98,76 @@ class Nested(Sampler):
         self.priors = [self.model.parameters.specs[n].prior for n in self.names]
         self.results = None
 
+        #: Theories that answer approximately while screening.
+        self.screeners = [
+            t for t in self.model.theories.values() if hasattr(t, "approximate_error")
+        ] if self.options["screen"] else []
+        #: Proposals screened out, and screened in (then exact).
+        self.n_screened = 0
+        self.n_screened_in = 0
+        #: Best exact ln L so far, for the screening margin.
+        self._best = -math.inf
+        #: The dynesty sampler, once its live points are drawn.
+        self._sampler = None
+
     # ---------------------------------------------------------
 
     def _transform(self, unit):
         return np.array([p.ppf(u) for p, u in zip(self.priors, unit)])
 
+    def _threshold(self) -> float | None:
+        """``L*``, the ln L a proposal must beat; ``None`` while the live points are drawn."""
+
+        live = None if self._sampler is None else getattr(self._sampler, "live_logl", None)
+
+        return None if live is None or len(live) == 0 else float(np.min(live))
+
+    def _screened_out(self, params: dict, threshold: float) -> bool:
+        """Whether the approximate answers put ``params`` clearly below ``threshold``."""
+
+        for theory in self.screeners:
+            theory.screening = True
+        try:
+            result = self.model.logposterior(params, want_derived=False)
+        finally:
+            for theory in self.screeners:
+                theory.screening = False
+
+        errors = [t.approximate_error for t in self.screeners if t.approximate_error is not None]
+
+        if not errors:
+            return False
+
+        if result.rejected is None and math.isfinite(result.loglike):
+            gap = max(0.0, self._best - result.loglike)
+            margin = self.options["screen_margin"] * max(errors) * (1.0 + math.sqrt(2.0 * gap))
+            bound = result.loglike + margin
+        else:
+            bound = -math.inf
+
+        if bound < threshold:
+            self.n_screened += 1
+            return True
+
+        self.n_screened_in += 1
+        return False
+
     def _loglike(self, x):
 
-        result = self.model.logposterior(dict(zip(self.names, x)), want_derived=self.want_derived)
+        params = dict(zip(self.names, x))
+
+        threshold = self._threshold() if self.screeners else None
+
+        if threshold is not None and self._screened_out(params, threshold):
+            # Below L*: dynesty discards it, and only counts the call.
+            return _FLOOR, np.full(len(self.columns), np.nan)
+
+        result = self.model.logposterior(params, want_derived=self.want_derived)
 
         value = result.loglike if result.rejected is None else -math.inf
+
+        if math.isfinite(value):
+            self._best = max(self._best, value)
 
         return (
             value if math.isfinite(value) else _FLOOR,
@@ -108,11 +194,30 @@ class Nested(Sampler):
             blob=True,
         )
 
+        # The live points are drawn; from here proposals face L*.
+        self._sampler = sampler
+
+        dlogz = float(self.options["dlogz"])
+
+        def progress(itresult, niter, ncall, add_live_it=None, **_):
+            self.callback({
+                "iteration": int(niter),
+                "calls": int(ncall),
+                "log_evidence": float(itresult.logz),
+                "delta_logz": float(itresult.delta_logz),
+                "dlogz": dlogz,
+                "adding_live": add_live_it is not None,
+                "screened": (self.n_screened, self.n_screened_in),
+            })
+
         sampler.run_nested(
-            dlogz=float(self.options["dlogz"]),
+            dlogz=dlogz,
             maxcall=self.options["max_calls"],
-            print_progress=False,
+            print_progress=self.callback is not None,
+            print_func=progress if self.callback is not None else None,
         )
+
+        self._sampler = None
 
         self.results = sampler.results
 
@@ -143,7 +248,8 @@ class Nested(Sampler):
         ``dimensionality`` ``2 Var[ln L]`` (Handley & Lemos 2019); the
         weighted ``samples``, their ``weights`` (largest 1) and the
         same as rows under ``chains`` with their ``columns``;
-        ``nlive`` and ``n_evaluations``.
+        ``nlive`` and ``n_evaluations``; the proposals ``screened`` out
+        and in.
         """
 
         if self.results is None:
@@ -181,4 +287,5 @@ class Nested(Sampler):
             "names": list(self.names),
             "nlive": int(self.options["nlive"]),
             "n_evaluations": int(np.sum(r.ncall)),
+            "screened": (self.n_screened, self.n_screened_in),
         }

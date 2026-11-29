@@ -15,7 +15,9 @@ import yaml
 from cosmofit.core import run
 from cosmofit.core.output import OutputError, load_covmat
 
-from test_mcmc import COV, CORR, MEAN, SIGMA, Gaussian, gaussian_input, moments
+from test_mcmc import (
+    COV, CORR, ICOV, MEAN, SIGMA, Approximating, Gaussian, OfPoint, gaussian_input, moments,
+)
 
 
 def with_sampler(name, output=None, **options):
@@ -334,6 +336,52 @@ def test_nested_respects_a_gaussian_prior():
     _, cov = moments(products)
 
     assert np.sqrt(cov[2, 2]) < 0.09
+
+
+def nested_with_approximating_theory(**options):
+
+    info = with_sampler("nested", **options)
+    info["theory"] = {"approx": {"class": Approximating}}
+    info["likelihood"] = {"gauss": {"class": OfPoint}}
+
+    return info
+
+
+def test_nested_screening_rejects_below_the_threshold_and_keeps_the_evidence():
+    """
+    A proposal the approximate answer puts clearly below the live
+    points' lowest ln L is rejected without the exact computation; the
+    points kept are exact, so ln Z is the closed-form one still.
+    """
+
+    pytest.importorskip("dynesty")
+
+    Approximating.exact = 0
+    _, sampler = run(nested_with_approximating_theory(nlive=300), seed=4)
+    products = sampler.products()
+
+    screened, screened_in = products["screened"]
+
+    assert screened > 0 and screened_in > 0
+    assert Approximating.exact < products["n_evaluations"]
+
+    assert abs(products["log_evidence"] - LOG_EVIDENCE) < 4.0 * products["log_evidence_error"]
+
+    # The dead points are the exact likelihood at their points.
+    d = products["samples"] - MEAN
+    chi2 = 0.5 * np.einsum("ij,jk,ik->i", d, ICOV, d)
+    minuslogpost = products["chains"][0][:, 1]
+
+    np.testing.assert_allclose(minuslogpost - chi2, (minuslogpost - chi2)[0], atol=1e-9)
+
+
+def test_nested_without_screening_nothing_is_screened():
+
+    pytest.importorskip("dynesty")
+
+    _, sampler = run(nested_with_approximating_theory(nlive=50, dlogz=5.0, screen=False), seed=6)
+
+    assert sampler.products()["screened"] == (0, 0)
 
 
 def test_nested_cannot_resume(tmp_path):
